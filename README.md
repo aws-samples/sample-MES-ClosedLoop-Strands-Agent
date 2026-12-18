@@ -73,6 +73,58 @@ The system employs a **Supervisor-Agent pattern** with five specialized agents w
    - Manages analysis scope and parameters
    - Compiles comprehensive results
 
+## Safety and Guardrails
+
+This sample is designed so that no agent can change the production environment on its own. The agents that perceive, reason and plan cannot act on the MES directly. Every proposed action must pass a verification step, and critical actions also need human approval.
+
+### Control flow
+
+```
+Supervisor Agent (orchestrates the run)
+   │
+   ├── 1. Monitor Agent   → perceives: OEE drops, downtime, stoppages, work orders, operator logs
+   ├── 2. Analyzer Agent  → reasons: root cause, correlation, impact with statistical confidence
+   ├── 3. Planner Agent   → plans: corrective actions, resources, success KPIs
+   ├── 4. Verifier Agent  → checks every planned action (see below)
+   │         │
+   │         ├── non-critical action → passed to Executor
+   │         └── critical action     → Human-in-the-loop approval → passed to Executor only if approved
+   │
+   └── 5. Executor Agent  → executes approved actions only (MES API calls, notifications)
+```
+
+### What the Verifier Agent checks
+
+Before any action reaches the Executor Agent, the Verifier Agent evaluates it against:
+
+1.  **Goal:** does the action serve the objective set for this run (for example, recovering OEE on a specific line)?
+    
+2.  **Allowed actions:** is the action on the list of actions the agents are permitted to take?
+    
+3.  **Constraints:** does it respect the operating limits under which actions may run (for example, shift, line state, batch in progress)?
+    
+4.  **Guardrails:** does it pass the guardrail policies in force? Guardrails also classify each action as critical or non-critical.
+    
+
+Actions that fail any check are rejected and recorded with the reason.
+
+### Human-in-the-loop for critical actions
+
+Actions that the guardrails classify as **critical** (for example, stopping a line, changing machine set points, or releasing or holding a batch) are never executed autonomously. They are escalated to the responsible plant owner for approval. The Executor Agent runs them only after explicit approval; otherwise they are logged as rejected.
+
+### Audit trail
+
+Each run produces a report that records the monitored data, the analysis, the planned actions, the Verifier decision for each action, any human approval, and what was executed. This makes every agent decision reviewable after the fact.
+
+### Recommended for production use
+
+-   Apply [Amazon Bedrock Guardrails](https://aws.amazon.com/bedrock/guardrails/) to the agents' model calls, in addition to the action-level checks above.
+    
+-   Give the Executor Agent a dedicated IAM role and MES service account limited to the allowed actions only (least privilege).
+    
+-   Start in **recommend-only mode** (Executor sends notifications, no MES write-back) and enable write-back action by action once the plant team has validated the recommendations.
+    
+-   Review the allowed-action list, constraints and critical-action definitions with plant operations and safety teams before go-live.
 ## Features
 
 ### Core Capabilities
