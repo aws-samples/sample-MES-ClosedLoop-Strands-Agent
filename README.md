@@ -28,7 +28,7 @@ This project implements an **Intelligent Agentic AI system for Autonomous Manufa
 
 ### Multi-Agent System
 
-The system employs a **Supervisor-Agent pattern** with five specialized agents working in sequence:
+The system employs a **Supervisor-Agent pattern** with five specialized agents working in sequence. Some of these agents can run in parallel depending on the specific requirement.:
 
 ```
 🔍 Supervisor Agent (Orchestrator)
